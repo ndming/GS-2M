@@ -135,10 +135,9 @@ class Scene:
         print("[>] Populating gray images")
         self._populate_gray_images(model.mask_gt, resolution_scale)
 
-        ref_camera = self.train_cameras[resolution_scale][0]
-        H, W = ref_camera.image_height, ref_camera.image_width
-        ix, iy = torch.meshgrid(torch.arange(W), torch.arange(H), indexing='xy')
-        self.pixels = torch.stack([ix, iy], dim=-1).float().cuda() # (H, W, 2)
+        # Per-size pixel grids: cameras may differ in size (mixed portrait/landscape)
+        self._pixel_grids = {}
+        self.pixels = self.get_pixels(self.train_cameras[resolution_scale][0])
 
         if model.material:
             self.cubemap.train()
@@ -213,3 +212,11 @@ class Scene:
             torch.stack([(x - ref_camera.Cx + 0.5) / ref_camera.Fx, (y - ref_camera.Cy + 0.5) / ref_camera.Fy], dim=-1),
             (0, 1), value=1.0)
         return camera_dirs.cuda()
+
+    def get_pixels(self, camera):
+        key = (camera.image_height, camera.image_width)
+        if key not in self._pixel_grids:
+            H, W = key
+            ix, iy = torch.meshgrid(torch.arange(W), torch.arange(H), indexing='xy')
+            self._pixel_grids[key] = torch.stack([ix, iy], dim=-1).float().cuda() # (H, W, 2)
+        return self._pixel_grids[key]
