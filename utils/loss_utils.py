@@ -163,7 +163,7 @@ def roughness_loss(scene, viewpoint_cam, opt, render_pkg, pipe, bg_color):
         if valid_indices.sum() == 0:
             return 0.0
 
-        pixels = scene.pixels.reshape(-1, 2)[valid_indices]
+        pixels = scene.get_pixels(viewpoint_cam).reshape(-1, 2)[valid_indices]
         offsets = _patch_offsets(opt.multi_view_patch_size, pixels.device)
         ori_pixels_patch = pixels.reshape(-1, 1, 2) / ncc_scale + offsets.float()
 
@@ -265,10 +265,10 @@ def multi_view_loss(scene, viewpoint_cam, opt, render_pkg, pipe, bg_color, mater
     # Use the sampled depth values to reproject the points in the neighbor camera's view to reference camera's view
     re_projections = _reproject_points(nearest_cam, viewpoint_cam, pts_in_nearest_cam, map_z)
     # Calculates the Euclidean distance (pixel_noise) between the original pixel locations and the reprojected ones
-    pixel_noise = torch.norm(re_projections - scene.pixels.reshape(*re_projections.shape), dim=-1)
+    pixel_noise = torch.norm(re_projections - scene.get_pixels(viewpoint_cam).reshape(*re_projections.shape), dim=-1)
 
     # Sample normals at the pixel locations in the reference camera's view
-    normals = _sample_normal_map(scene.pixels, render_pkg['normal_map']) # (N, 3)
+    normals = _sample_normal_map(scene.get_pixels(viewpoint_cam), render_pkg['normal_map']) # (N, 3)
     # normals = normals @ viewpoint_cam.world_view_transform[:3, :3].T
     normals = normals / (normals.norm(dim=1, keepdim=True) + 1e-8)
     # Compute cosine similarity between normals in ref view and sampled normals in neighbor view
@@ -305,7 +305,7 @@ def multi_view_loss(scene, viewpoint_cam, opt, render_pkg, pipe, bg_color, mater
             rough_weights = render_pkg["roughness_map"].squeeze().clamp(0, 1).detach() ** 2.0
             ncc_weights *= rough_weights.reshape(-1)[valid_indices]
 
-        pixels = scene.pixels.reshape(-1, 2)[valid_indices]
+        pixels = scene.get_pixels(viewpoint_cam).reshape(-1, 2)[valid_indices]
         offsets = _patch_offsets(opt.multi_view_patch_size, pixels.device)
         ori_pixels_patch = pixels.reshape(-1, 1, 2) / ncc_scale + offsets.float()
 
